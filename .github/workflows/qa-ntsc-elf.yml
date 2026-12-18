@@ -1,0 +1,35 @@
+name: QA ntsc 1.0 ELF artifact
+on: workflow_dispatch
+permissions:
+  contents: read
+  packages: read
+jobs:
+  build_elf:
+    runs-on: ubuntu-latest
+    container: ghcr.io/zeldaret/oot-build:main
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: cbe814b25455f14a343a7457c4b1c92af40ede6a
+      - name: Git safe directory
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Build dependencies
+        run: |
+          apt-get update
+          apt-get install -y git build-essential binutils-mips-linux-gnu curl python3 python3-pip python3-venv libxml2-dev
+      - name: Stage original image provided by build container
+        run: ln -s /orig/ntsc-1.0/baserom.z64 baseroms/ntsc-1.0/baserom.z64
+      - name: Stage compiler archives provided by build container
+        run: ln -s /compiler_archives tools/compiler_archives/archives
+      - name: Setup
+        run: make -j "$(nproc)" VERSION=ntsc-1.0 REGION=US MIPS_BINUTILS_PREFIX=mips-linux-gnu- setup
+      - name: Build ntsc-1.0
+        run: make -j "$(nproc)" VERSION=ntsc-1.0 REGION=US MIPS_BINUTILS_PREFIX=mips-linux-gnu-
+      - name: Verify ELF output
+        run: sha256sum build/ntsc-1.0/oot-ntsc-1.0.elf && ls -lh build/ntsc-1.0/oot-ntsc-1.0.elf
+      - uses: actions/upload-artifact@v6
+        with:
+          name: oot-ntsc-1.0-elf
+          path: build/ntsc-1.0/oot-ntsc-1.0.elf
+          if-no-files-found: error
+          retention-days: 1
