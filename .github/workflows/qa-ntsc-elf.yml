@@ -2,26 +2,27 @@ name: QA ntsc 1.0 ELF artifact
 on: workflow_dispatch
 permissions:
   contents: read
-  packages: read
 jobs:
   build_elf:
     runs-on: ubuntu-latest
-    container: ghcr.io/zeldaret/oot-build:main
     steps:
       - uses: actions/checkout@v6
         with:
           ref: cbe814b25455f14a343a7457c4b1c92af40ede6a
-      - name: Git safe directory
-        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - name: Build dependencies
+      - name: Install build prerequisites
         run: |
-          apt-get update
-          apt-get install -y git build-essential binutils-mips-linux-gnu curl python3 python3-pip python3-venv libxml2-dev
-      - name: Stage original image provided by build container
-        run: ln -s /orig/ntsc-1.0/baserom.z64 baseroms/ntsc-1.0/baserom.z64
-      - name: Stage compiler archives provided by build container
-        run: ln -s /compiler_archives tools/compiler_archives/archives
-      - name: Setup
+          sudo apt-get update
+          sudo apt-get install -y build-essential binutils-mips-linux-gnu gcc-multilib python3-venv curl libxml2-dev unzip
+      - name: Download temporary original-image input
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/oot-input baseroms/ntsc-1.0
+          gh release download qa-temp-oot-baserom -R "$GITHUB_REPOSITORY" -p oot-ntsc-1.0-baserom.zip -D /tmp/oot-input
+          unzip -p /tmp/oot-input/oot-ntsc-1.0-baserom.zip '*.z64' > baseroms/ntsc-1.0/baserom.z64
+          rm -rf /tmp/oot-input
+          stat -c '%s bytes' baseroms/ntsc-1.0/baserom.z64
+      - name: Setup toolchain and extract assets
         run: make -j "$(nproc)" VERSION=ntsc-1.0 REGION=US MIPS_BINUTILS_PREFIX=mips-linux-gnu- setup
       - name: Build ntsc-1.0
         run: make -j "$(nproc)" VERSION=ntsc-1.0 REGION=US MIPS_BINUTILS_PREFIX=mips-linux-gnu-
